@@ -1,0 +1,21 @@
+# Impositor - Backend Dependencies
+fastapi==0.104.1
+uvicorn==0.24.0
+pydantic==2.4.2
+pydantic_core==2.10.1
+
+# PDF processing
+pikepdf==8.10.1
+PyPDF2==3.0.1
+
+# Image processing (thumbnails)
+pillow==11.2.1
+
+# HTTP (for import from Imprenta)
+httpx==0.28.1
+
+# Utilities
+python-dotenv==1.0.1
+python-multipart==0.0.20
+typing_extensions==4.12.2
+annotated-types==0.7.0
