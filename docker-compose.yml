@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "3010:3010"
+    container_name: backend_impositor
+    environment:
+      - TZ=Europe/Madrid
+    volumes:
+      - backend_data:/app/data
+      - backend_uploads:/app/uploads
+    networks:
+      - impositor-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=https://api-impositor.triky.es
+    ports:
+      - "4010:4010"
+    container_name: frontend_impositor
+    depends_on:
+      - backend
+    networks:
+      - impositor-network
+
+volumes:
+  backend_data:
+    driver: local
+  backend_uploads:
+    driver: local
+
+networks:
+  impositor-network:
+    driver: bridge

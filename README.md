@@ -1,104 +1,52 @@
-# Impositor
+# Impositor — Aplicación Standalone de Imposición Offset
 
-**API de Imposición Offset Standalone** — Servicio de cálculo de imposiciones óptimas para impresión offset.
-
-## Descripción
-
-Impositor es un sistema standalone que calcula imposiciones óptimas para impresión offset, incluyendo:
-
-- 📐 **Gestión de esquemas CIP4** — Cálculo automático y manual de disposiciones de página
-- 🖨️ **Gestión de máquinas** — Configuración de máquinas offset con sus capacidades
-- 📄 **Gestión de papeles** — Catálogo de formatos y gramajes de papel
-- 🔧 **Motor de imposición** — Cálculo automático de la imposición óptima
-- 📑 **Generación de PDFs** — Creación de PDFs impuestos con marcas de corte
+Aplicación independiente dedicada al cálculo de imposiciones óptimas para máquinas offset, con motor de optimización CIP4 y generación de pliegos PDF.
 
 ## Arquitectura
 
 ```
-Impositor/
-├── backend/           # FastAPI (Python)
-│   ├── config/        # Configuración de BD (SQLite)
-│   ├── models/        # Modelos Pydantic
-│   ├── routes/        # Endpoints de la API
-│   ├── services/      # Lógica de negocio
-│   ├── utils/         # Utilidades (logger, paper waste)
-│   ├── data/          # Base de datos SQLite (generada)
-│   ├── uploads/       # PDFs subidos (runtime)
-│   └── main.py        # Punto de entrada
-└── frontend/          # Vite + TypeScript + MUI
-    ├── src/
-    │   ├── hooks/     # Custom hooks
-    │   ├── services/  # API client
-    │   └── assets/    # Recursos estáticos
-    └── index.html
+Frontend (React + Vite + MUI)  →  Backend (FastAPI + Python)  →  SQLite
+     :4010                              :3010                    impositor.db
 ```
-
-## Requisitos
-
-- **Python** 3.10+
-- **Node.js** 18+
 
 ## Instalación
 
 ### Backend
-
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-```
-
-## Ejecución
-
-### Backend (puerto 3010)
-
-```bash
-cd backend
 python main.py
 ```
 
-La API estará disponible en `http://localhost:3010` con documentación Swagger en `/docs`.
-
-### Frontend (puerto 4010)
-
+### Frontend
 ```bash
 cd frontend
+npm install
 npm run dev
 ```
 
-## API Endpoints
+## Endpoints principales
 
-| Módulo        | Ruta Base         | Descripción                      |
-|---------------|-------------------|----------------------------------|
-| Health        | `/health`         | Estado del servicio              |
-| Esquemas      | `/schemes`        | CRUD de esquemas de imposición   |
-| Máquinas      | `/machines`       | CRUD de máquinas offset          |
-| Papeles       | `/papers`         | CRUD de papeles                  |
-| Imposición    | `/imposition`     | Cálculo de imposiciones          |
-| PDF           | `/pdf`            | Generación de PDFs impuestos     |
+| Endpoint | Descripción |
+|----------|-------------|
+| `GET /health` | Health check |
+| `GET /schemes/` | Listar esquemas CIP4 |
+| `POST /imposition/schemes/auto` | Fase 1: Selección óptima de esquemas |
+| `POST /imposition/from-schemes` | Fase 2: Cálculo de costes y tiempos |
+| `POST /imposition/auto` | Fase 1 + 2 combinado |
+| `POST /pdf/upload` | Subir PDF fuente |
+| `POST /pdf/generate` | Generar pliegos de imposición |
+| `GET /docs` | Documentación OpenAPI |
 
-## Tecnologías
+## Motor de Optimización
 
-**Backend:**
-- FastAPI 0.104
-- SQLite (WAL mode)
-- pikepdf / PyPDF2
-- Pydantic v2
+- **Greedy**: Selección descendente (rápido)
+- **Programación Dinámica**: Minimiza el desperdicio de páginas vacías (óptimo)
 
-**Frontend:**
-- Vite 8
-- TypeScript
-- MUI (Material UI) 9
-- React Router 7
+## Esquemas CIP4 incluidos
 
-## Licencia
-
-Uso privado.
+- F2-1 (2 páginas)
+- F4-1 (4 páginas)
+- F8-7 (8 páginas)
+- F16-7 (16 páginas)
+- Variantes WorkAndTurn, Perfecting y FlatWork
