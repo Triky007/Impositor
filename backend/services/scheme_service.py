@@ -49,7 +49,7 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 2,
         "pages_per_sheet": 4,
         "page_layout": {"front": [[4, 1]], "back": [[2, 3]]},
-        "page_rotations": {"front": [[180, 0]], "back": [[0, 180]]},
+        "page_rotations": {"front": [[0, 0]], "back": [[0, 0]]},
         "layout_rotated": False,
         "work_style": "SheetWork",
         "auto": True,
@@ -80,8 +80,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[6, 3], [7, 2]]
         },
         "page_rotations": {
-            "front": [[180, 0], [0, 180]],
-            "back": [[0, 180], [180, 0]]
+            "front": [[0, 0], [0, 0]],
+            "back": [[0, 0], [0, 0]]
         },
         "layout_rotated": False,
         "work_style": "SheetWork",
@@ -114,8 +114,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
         },
         "page_rotations": {
-            "front": [[180, 0, 180, 0], [0, 180, 0, 180]],
-            "back": [[0, 180, 0, 180], [180, 0, 180, 0]]
+            "front": [[0, 0, 0, 0], [0, 0, 0, 0]],
+            "back": [[0, 0, 0, 0], [0, 0, 0, 0]]
         },
         "layout_rotated": False,
         "work_style": "SheetWork",
@@ -147,7 +147,7 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 2,
         "pages_per_sheet": 4,
         "page_layout": {"front": [[4, 1]], "back": [[2, 3]]},
-        "page_rotations": {"front": [[180, 0]], "back": [[0, 180]]},
+        "page_rotations": {"front": [[0, 0]], "back": [[0, 0]]},
         "layout_rotated": False,
         "work_style": "WorkAndTurn",
         "auto": True,
@@ -178,8 +178,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[6, 3], [7, 2]]
         },
         "page_rotations": {
-            "front": [[180, 0], [0, 180]],
-            "back": [[0, 180], [180, 0]]
+            "front": [[0, 0], [0, 0]],
+            "back": [[0, 0], [0, 0]]
         },
         "layout_rotated": False,
         "work_style": "WorkAndTurn",
@@ -213,8 +213,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[6, 3], [7, 2]]
         },
         "page_rotations": {
-            "front": [[180, 0], [0, 180]],
-            "back": [[0, 180], [180, 0]]
+            "front": [[0, 0], [0, 0]],
+            "back": [[0, 0], [0, 0]]
         },
         "layout_rotated": False,
         "work_style": "Perfecting",
@@ -247,8 +247,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
         },
         "page_rotations": {
-            "front": [[180, 0, 180, 0], [0, 180, 0, 180]],
-            "back": [[0, 180, 0, 180], [180, 0, 180, 0]]
+            "front": [[0, 0, 0, 0], [0, 0, 0, 0]],
+            "back": [[0, 0, 0, 0], [0, 0, 0, 0]]
         },
         "layout_rotated": False,
         "work_style": "Perfecting",

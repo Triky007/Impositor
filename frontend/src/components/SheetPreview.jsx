@@ -31,6 +31,8 @@ const SheetPreview = ({
   medianilH = null,
   schemeConfig = null,
   pageRotations = null,
+  layoutRotated = false,
+  tipoPlegado = 'cabezaPie',
 }) => {
   const [lado, setLado] = useState('cara');
 
@@ -50,9 +52,11 @@ const SheetPreview = ({
   const anchoEscalado = anchoPliego * escala;
   const altoEscalado = altoPliego * escala;
 
-  // Dimensiones reales en mm
-  const anchoPaginaConSangrado = anchoPagina + sangrado * 2;
-  const altoPaginaConSangrado = altoPagina + sangrado * 2;
+  // Dimensiones reales en mm (intercambiar si layoutRotated para el grid)
+  const gridAnchoPag = layoutRotated ? altoPagina : anchoPagina;
+  const gridAltoPag = layoutRotated ? anchoPagina : altoPagina;
+  const anchoPaginaConSangrado = gridAnchoPag + sangrado * 2;
+  const altoPaginaConSangrado = gridAltoPag + sangrado * 2;
 
   // Zonas reservadas escaladas
   const pinzasEsc = pinzas * escala;
@@ -64,7 +68,7 @@ const SheetPreview = ({
   const anchoImprimible = anchoEscalado - margenLatEsc * 2;
   const altoImprimible = altoEscalado - pinzasEsc - barraColorEsc;
 
-  // Página + sangrado escalado
+  // Página + sangrado escalado (dimensiones del grid, rotadas si aplica)
   const anchoPagSangEsc = anchoPaginaConSangrado * escala;
   const altoPagSangEsc = altoPaginaConSangrado * escala;
   const medianilEsc = medianil * escala;
@@ -145,13 +149,44 @@ const SheetPreview = ({
       }
     }
 
-    // Posicionar páginas con rotación
+    // Posicionar páginas con rotación según tipoPlegado
     const rotSide = lado === 'cara' ? 'front' : 'back';
     const rotData = pageRotations?.[rotSide] || pageRotations?.front;
+    const layoutNumFilas = layoutData.length;
 
     layoutData.forEach((fila, fi) => {
       fila.forEach((numPagina, ci) => {
-        const rotation = rotData?.[fi]?.[ci] ?? 0;
+        let rotation;
+
+        if (rotData?.[fi]?.[ci] != null) {
+          // Rotaciones explícitas del esquema CIP4
+          rotation = rotData[fi][ci];
+        } else {
+          // Auto-calcular según layoutRotated y tipoPlegado
+          const baseRot = layoutRotated ? 90 : 0;
+
+          // Determinar el grupo de díptico: cada 2 filas (rotado) o 2 cols (normal)
+          const dipticoGroup = layoutRotated ? Math.floor(fi / 2) : Math.floor(ci / 2);
+          const posInDiptico = layoutRotated ? (fi % 2) : (ci % 2);
+
+          // tipoPlegado afecta la orientación entre dípticos
+          // Solo si hay más de un grupo de dípticos (>2 filas rotado, >2 cols normal)
+          const numGroups = layoutRotated
+            ? Math.ceil(layoutNumFilas / 2)
+            : Math.ceil((fila.length) / 2);
+
+          if (numGroups <= 1 || tipoPlegado === 'cabezaPie') {
+            // Cabeza con Pie: todas las páginas misma orientación
+            rotation = baseRot;
+          } else if (tipoPlegado === 'cabezaCabeza') {
+            // Cabeza con Cabeza: grupos pares cabeza normal, impares cabeza invertida
+            rotation = dipticoGroup % 2 === 0 ? baseRot : (baseRot + 180) % 360;
+          } else {
+            // Pie con Pie: grupos pares normal, impares invertidos (inverso de cabezaCabeza)
+            rotation = dipticoGroup % 2 === 0 ? (baseRot + 180) % 360 : baseRot;
+          }
+        }
+
         paginas.push({
           x: colPositions[ci],
           y: rowPositions[fi],
@@ -182,7 +217,6 @@ const SheetPreview = ({
     const verticalMeds = medianiles.filter(m => m.orientation === 'vertical' && !m.isSeparator);
     const horizontalMeds = medianiles.filter(m => m.orientation === 'horizontal');
 
-    // Obtener posiciones únicas de filas y columnas desde las páginas renderizadas
     const uniqueYs = [...new Set(paginas.map(p => p.y))].sort((a, b) => a - b);
     const uniqueXs = [...new Set(paginas.map(p => p.x))].sort((a, b) => a - b);
 
@@ -194,27 +228,55 @@ const SheetPreview = ({
       if (!med) return;
 
       if (fold.orientation === 'vertical') {
-        // Un segmento de lomo por cada FILA de páginas
         uniqueYs.forEach(rowY => {
           foldLines.push({
-            x: med.x + med.width / 2,
-            y: rowY,
-            length: altoPagSangEsc,
-            orientation: 'vertical',
+            x: med.x + med.width / 2, y: rowY,
+            length: altoPagSangEsc, orientation: 'vertical',
           });
         });
       } else {
-        // Un segmento de lomo por cada COLUMNA de páginas
         uniqueXs.forEach(colX => {
           foldLines.push({
-            x: colX,
-            y: med.y + med.height / 2,
-            length: anchoPagSangEsc,
-            orientation: 'horizontal',
+            x: colX, y: med.y + med.height / 2,
+            length: anchoPagSangEsc, orientation: 'horizontal',
           });
         });
       }
     });
+  }
+
+  // Auto-detectar lomos para esquemas dinámicos (sin fold metadata)
+  // Las páginas se agrupan en dípticos: cada 2 filas (rotado) o 2 columnas (normal)
+  // forman un díptico unido por el lomo. Medianiles pares (0,2,4...) = lomo.
+  if (folds.length === 0 && !isSingleSided && medianiles.length > 0 && paginas.length > 0) {
+    const uniqueYs = [...new Set(paginas.map(p => p.y))].sort((a, b) => a - b);
+    const uniqueXs = [...new Set(paginas.map(p => p.x))].sort((a, b) => a - b);
+
+    if (layoutRotated) {
+      // Rotado: lomos en medianiles HORIZONTALES pares (entre filas 0-1, 2-3, 4-5...)
+      const horizMeds = medianiles.filter(m => m.orientation === 'horizontal');
+      horizMeds.forEach((med, idx) => {
+        if (idx % 2 !== 0) return; // Solo pares son lomos
+        uniqueXs.forEach(colX => {
+          foldLines.push({
+            x: colX, y: med.y + med.height / 2,
+            length: anchoPagSangEsc, orientation: 'horizontal',
+          });
+        });
+      });
+    } else {
+      // Normal: lomos en medianiles VERTICALES pares (entre cols 0-1, 2-3, 4-5...)
+      const vertMeds = medianiles.filter(m => m.orientation === 'vertical' && !m.isSeparator);
+      vertMeds.forEach((med, idx) => {
+        if (idx % 2 !== 0) return; // Solo pares son lomos
+        uniqueYs.forEach(rowY => {
+          foldLines.push({
+            x: med.x + med.width / 2, y: rowY,
+            length: altoPagSangEsc, orientation: 'vertical',
+          });
+        });
+      });
+    }
   }
 
   if (!pageLayout) {
@@ -373,12 +435,13 @@ const SheetPreview = ({
               boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
             },
           }}>
-            {/* Número de página */}
+            {/* Número de página — orientado hacia la cabeza */}
             <Typography sx={{
               fontSize: Math.max(10, Math.min(20, anchoPagSangEsc / 3)),
               fontWeight: 700,
               color: getTextColor(pag.num),
               userSelect: 'none',
+              transform: pag.rotation ? `rotate(${pag.rotation}deg)` : 'none',
             }}>
               {pag.num}
             </Typography>
@@ -461,7 +524,7 @@ const SheetPreview = ({
           Pliego: {anchoPliego}×{altoPliego}mm
         </Typography>
         <Typography sx={{ fontSize: 11, color: '#64748b' }}>
-          Página: {anchoPagina}×{altoPagina}mm
+          Página: {anchoPagina}×{altoPagina}mm{layoutRotated ? ' (Rotado 90°)' : ''}
         </Typography>
         <Typography sx={{
           fontSize: 11, fontWeight: 700,

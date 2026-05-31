@@ -30,6 +30,7 @@ const ImpositionCalculator = () => {
   const [frontColors, setFrontColors] = useState(4);
   const [backColors, setBackColors] = useState(4);
   const [bindingType, setBindingType] = useState('gathering');
+  const [tipoPlegado, setTipoPlegado] = useState('cabezaPie');
   const [optimize, setOptimize] = useState(true);
 
   // Machine & Paper
@@ -241,6 +242,16 @@ const ImpositionCalculator = () => {
                           </Select>
                         </FormControl>
                       </Grid>
+                      <Grid item xs={12}>
+                        <FormControl fullWidth size="small">
+                          <InputLabel>Tipo de plegado</InputLabel>
+                          <Select value={tipoPlegado} label="Tipo de plegado" onChange={e => setTipoPlegado(e.target.value)}>
+                            <MenuItem value="cabezaCabeza">Cabeza con Cabeza</MenuItem>
+                            <MenuItem value="cabezaPie">Cabeza con Pie</MenuItem>
+                            <MenuItem value="piePie">Pie con Pie</MenuItem>
+                          </Select>
+                        </FormControl>
+                      </Grid>
                     </Grid>
                   </Collapse>
                 </Grid>
@@ -375,8 +386,8 @@ const ImpositionCalculator = () => {
                         <SheetPreview
                           anchoPliego={anchoPliego}
                           altoPliego={altoPliego}
-                          anchoPagina={selectedSchemePreview.layout_rotated ? altoPagina : anchoPagina}
-                          altoPagina={selectedSchemePreview.layout_rotated ? anchoPagina : altoPagina}
+                          anchoPagina={anchoPagina}
+                          altoPagina={altoPagina}
                           paginasAncho={selectedSchemePreview.cols}
                           paginasAlto={selectedSchemePreview.rows}
                           sangrado={3}
@@ -392,6 +403,8 @@ const ImpositionCalculator = () => {
                           medianilH={selectedSchemePreview.config?.medianiles_horizontales?.length > 0 ? selectedSchemePreview.config.medianiles_horizontales : null}
                           schemeConfig={selectedSchemePreview.config}
                           pageRotations={selectedSchemePreview.page_rotations}
+                          layoutRotated={selectedSchemePreview.layout_rotated}
+                          tipoPlegado={tipoPlegado}
                         />
                       </Box>
                     </Box>
