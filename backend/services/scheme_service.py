@@ -24,7 +24,7 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 1,
         "pages_per_sheet": 2,
         "page_layout": {"front": [[1]], "back": [[2]]},
-        "page_rotations": None,
+        "page_rotations": {"front": [[0]], "back": [[0]]},
         "layout_rotated": False,
         "work_style": "SheetWork",
         "auto": True,
@@ -36,7 +36,9 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [], "medianiles_horizontales": [],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "SheetWork"
+            "work_style": "SheetWork",
+            "folds": [],
+            "spine": None
         }
     },
     {
@@ -47,7 +49,7 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 2,
         "pages_per_sheet": 4,
         "page_layout": {"front": [[4, 1]], "back": [[2, 3]]},
-        "page_rotations": None,
+        "page_rotations": {"front": [[180, 0]], "back": [[0, 180]]},
         "layout_rotated": False,
         "work_style": "SheetWork",
         "auto": True,
@@ -59,7 +61,11 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5], "medianiles_horizontales": [],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "SheetWork"
+            "work_style": "SheetWork",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True}
+            ],
+            "spine": {"orientation": "vertical", "fold_index": 0}
         }
     },
     {
@@ -73,7 +79,10 @@ CIP4_STANDARD_SCHEMES = [
             "front": [[8, 1], [5, 4]],
             "back": [[6, 3], [7, 2]]
         },
-        "page_rotations": None,
+        "page_rotations": {
+            "front": [[180, 0], [0, 180]],
+            "back": [[0, 180], [180, 0]]
+        },
         "layout_rotated": False,
         "work_style": "SheetWork",
         "auto": True,
@@ -85,7 +94,12 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5], "medianiles_horizontales": [5],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "SheetWork"
+            "work_style": "SheetWork",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True},
+                {"orientation": "horizontal", "index": 0, "is_spine": False}
+            ],
+            "spine": {"orientation": "vertical", "fold_index": 0}
         }
     },
     {
@@ -99,7 +113,10 @@ CIP4_STANDARD_SCHEMES = [
             "front": [[16, 1, 4, 13], [9, 8, 5, 12]],
             "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
         },
-        "page_rotations": None,
+        "page_rotations": {
+            "front": [[180, 0, 180, 0], [0, 180, 0, 180]],
+            "back": [[0, 180, 0, 180], [180, 0, 180, 0]]
+        },
         "layout_rotated": False,
         "work_style": "SheetWork",
         "auto": True,
@@ -111,7 +128,14 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5, 10, 5], "medianiles_horizontales": [5],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "SheetWork"
+            "work_style": "SheetWork",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True},
+                {"orientation": "vertical", "index": 1, "is_spine": False},
+                {"orientation": "vertical", "index": 2, "is_spine": True},
+                {"orientation": "horizontal", "index": 0, "is_spine": False}
+            ],
+            "spine": {"orientation": "vertical", "fold_indices": [0, 2]}
         }
     },
     # WorkAndTurn variants
@@ -123,7 +147,7 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 2,
         "pages_per_sheet": 4,
         "page_layout": {"front": [[4, 1]], "back": [[2, 3]]},
-        "page_rotations": None,
+        "page_rotations": {"front": [[180, 0]], "back": [[0, 180]]},
         "layout_rotated": False,
         "work_style": "WorkAndTurn",
         "auto": True,
@@ -135,7 +159,11 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5], "medianiles_horizontales": [],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "WorkAndTurn"
+            "work_style": "WorkAndTurn",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True}
+            ],
+            "spine": {"orientation": "vertical", "fold_index": 0}
         }
     },
     {
@@ -149,7 +177,10 @@ CIP4_STANDARD_SCHEMES = [
             "front": [[8, 1], [5, 4]],
             "back": [[6, 3], [7, 2]]
         },
-        "page_rotations": None,
+        "page_rotations": {
+            "front": [[180, 0], [0, 180]],
+            "back": [[0, 180], [180, 0]]
+        },
         "layout_rotated": False,
         "work_style": "WorkAndTurn",
         "auto": True,
@@ -161,7 +192,12 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5], "medianiles_horizontales": [5],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "WorkAndTurn"
+            "work_style": "WorkAndTurn",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True},
+                {"orientation": "horizontal", "index": 0, "is_spine": False}
+            ],
+            "spine": {"orientation": "vertical", "fold_index": 0}
         }
     },
     # Perfecting variants
@@ -176,7 +212,10 @@ CIP4_STANDARD_SCHEMES = [
             "front": [[8, 1], [5, 4]],
             "back": [[6, 3], [7, 2]]
         },
-        "page_rotations": None,
+        "page_rotations": {
+            "front": [[180, 0], [0, 180]],
+            "back": [[0, 180], [180, 0]]
+        },
         "layout_rotated": False,
         "work_style": "Perfecting",
         "auto": True,
@@ -188,7 +227,12 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5], "medianiles_horizontales": [5],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "Perfecting"
+            "work_style": "Perfecting",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True},
+                {"orientation": "horizontal", "index": 0, "is_spine": False}
+            ],
+            "spine": {"orientation": "vertical", "fold_index": 0}
         }
     },
     {
@@ -202,7 +246,10 @@ CIP4_STANDARD_SCHEMES = [
             "front": [[16, 1, 4, 13], [9, 8, 5, 12]],
             "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
         },
-        "page_rotations": None,
+        "page_rotations": {
+            "front": [[180, 0, 180, 0], [0, 180, 0, 180]],
+            "back": [[0, 180, 0, 180], [180, 0, 180, 0]]
+        },
         "layout_rotated": False,
         "work_style": "Perfecting",
         "auto": True,
@@ -214,7 +261,14 @@ CIP4_STANDARD_SCHEMES = [
             "medianiles_verticales": [5, 10, 5], "medianiles_horizontales": [5],
             "mostrar_medianiles": True,
             "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "Perfecting"
+            "work_style": "Perfecting",
+            "folds": [
+                {"orientation": "vertical", "index": 0, "is_spine": True},
+                {"orientation": "vertical", "index": 1, "is_spine": False},
+                {"orientation": "vertical", "index": 2, "is_spine": True},
+                {"orientation": "horizontal", "index": 0, "is_spine": False}
+            ],
+            "spine": {"orientation": "vertical", "fold_indices": [0, 2]}
         }
     },
     # FlatWork (una cara)
@@ -302,11 +356,12 @@ def _calculate_pages_per_sheet_from_layout(page_layout: Dict[str, list]) -> int:
 
 
 def seed_cip4_schemes():
-    """Inserta los esquemas CIP4 estándar si no existen."""
+    """Inserta o actualiza los esquemas CIP4 estándar."""
     conn = get_connection()
     cursor = conn.cursor()
     now = datetime.now().isoformat()
     inserted = 0
+    updated = 0
 
     for scheme in CIP4_STANDARD_SCHEMES:
         cursor.execute("SELECT id FROM schemes WHERE id = ?", (scheme["id"],))
@@ -330,11 +385,25 @@ def seed_cip4_schemes():
                 now, now
             ))
             inserted += 1
+        else:
+            # Actualizar config, page_layout y page_rotations
+            cursor.execute("""
+                UPDATE schemes SET config = ?, page_layout = ?, page_rotations = ?, updated_at = ? WHERE id = ?
+            """, (
+                json.dumps(scheme["config"]),
+                json.dumps(scheme["page_layout"]),
+                json.dumps(scheme["page_rotations"]) if scheme.get("page_rotations") else None,
+                now,
+                scheme["id"]
+            ))
+            updated += 1
 
     conn.commit()
     conn.close()
     if inserted > 0:
-        log_info(f"🌱 {inserted} esquemas CIP4 estándar insertados")
+        log_info(f"🌱 {inserted} esquemas CIP4 insertados")
+    if updated > 0:
+        log_info(f"🔄 {updated} esquemas CIP4 actualizados")
 
 
 # =============================================================================

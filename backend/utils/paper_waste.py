@@ -1,8 +1,38 @@
 """
 Utilidades para calcular el desperdicio de papel en trabajos de impresión.
 Portado desde Imprenta con mejoras.
+
+Zonas reservadas del pliego (offset):
+┌──────────────────────────────────────────────┐
+│← margen_lat                   margen_lat →│
+│  ┌──────────────────────────────────────┐  │
+│  │      BARRA DE COLOR / TIRA CONTROL   │  │
+│  │              (10mm)                  │  │
+│  ├──────────────────────────────────────┤  │
+│  │                                      │  │
+│  │        ZONA IMPRIMIBLE               │  │
+│  │   (páginas + sangrado + medianiles)  │  │
+│  │                                      │  │
+│  ├──────────────────────────────────────┤  │
+│  │          PINZAS / GARRA              │  │
+│  │              (10mm)                  │  │
+│  └──────────────────────────────────────┘  │
+└──────────────────────────────────────────────┘
+
+Las páginas (con su sangrado) NUNCA deben salirse de la ZONA IMPRIMIBLE.
 """
 from typing import Dict
+
+
+# =============================================================================
+# CONSTANTES DE ZONAS RESERVADAS
+# =============================================================================
+
+DEFAULT_SANGRADO = 3.0           # mm de sangrado por lado
+DEFAULT_PINZAS = 10.0            # mm zona de garra/pinza (borde de agarre)
+DEFAULT_BARRA_COLOR = 10.0       # mm tira de control / barra de color
+DEFAULT_MARGEN_LATERAL = 5.0     # mm margen lateral mínimo (marcas de corte/registro)
+DEFAULT_MEDIANIL = 5.0           # mm entre páginas
 
 
 def validar_margenes_seguridad(
@@ -12,21 +42,27 @@ def validar_margenes_seguridad(
     alto_pagina: float,
     paginas_ancho: int,
     paginas_alto: int,
-    sangrado: float = 3.0,
-    pinzas: float = 10.0,
-    margen_lateral: float = 5.0,
+    sangrado: float = DEFAULT_SANGRADO,
+    pinzas: float = DEFAULT_PINZAS,
+    margen_lateral: float = DEFAULT_MARGEN_LATERAL,
     margen_superior: float = 5.0,
     margen_inferior: float = 5.0,
     marcas_registro: bool = True,
-    tiras_control: bool = True
+    tiras_control: bool = True,
+    medianiles_verticales: list = None,
+    medianiles_horizontales: list = None
 ) -> Dict:
     """
-    Valida que las páginas (cropboxes con sangrado) no invadan áreas críticas.
+    Valida que las páginas (con sangrado y medianiles) NO invadan zonas reservadas.
 
-    Reglas de validación:
-    - ERROR: Las cropboxes NO deben exceder el ancho del pliego
-    - ERROR: Las cropboxes NO deben invadir la zona de pinzas (parte inferior)
-    - ERROR: Las cropboxes NO deben invadir la barra de color (parte superior, 10mm)
+    Zonas reservadas:
+    - PINZAS (borde inferior): zona de garra de la máquina offset
+    - BARRA DE COLOR (borde superior): tira de control de color
+    - MÁRGENES LATERALES: espacio para marcas de corte y registro
+
+    La zona imprimible es:
+    - Ancho disponible = ancho_pliego - (margen_lateral × 2)
+    - Alto disponible  = alto_pliego - pinzas - barra_color
     """
     advertencias = []
     errores = []
@@ -34,43 +70,73 @@ def validar_margenes_seguridad(
     ancho_pagina_con_sangrado = ancho_pagina + (sangrado * 2)
     alto_pagina_con_sangrado = alto_pagina + (sangrado * 2)
 
-    ancho_necesario = ancho_pagina_con_sangrado * paginas_ancho
-    alto_necesario = alto_pagina_con_sangrado * paginas_alto
+    # Sumar medianiles entre columnas y filas
+    total_medianiles_v = sum(medianiles_verticales or []) if paginas_ancho > 1 else 0
+    total_medianiles_h = sum(medianiles_horizontales or []) if paginas_alto > 1 else 0
 
-    if ancho_necesario > ancho_pliego:
+    # Espacio que necesitan las páginas + sangrado + medianiles
+    ancho_necesario = ancho_pagina_con_sangrado * paginas_ancho + total_medianiles_v
+    alto_necesario = alto_pagina_con_sangrado * paginas_alto + total_medianiles_h
+
+    # Zona imprimible: restar TODAS las zonas reservadas
+    barra_color = DEFAULT_BARRA_COLOR if tiras_control else 0.0
+    margen_lat = margen_lateral if marcas_registro else 0.0
+
+    ancho_disponible = ancho_pliego - (margen_lat * 2)
+    alto_disponible = alto_pliego - pinzas - barra_color
+
+    # Validar ancho: páginas NO pueden exceder zona imprimible
+    if ancho_necesario > ancho_disponible:
         errores.append(
-            f"Las páginas ({ancho_necesario:.1f}mm) exceden el ancho total del pliego ({ancho_pliego:.1f}mm)"
+            f"Las páginas ({ancho_necesario:.1f}mm) exceden el ancho imprimible "
+            f"({ancho_disponible:.1f}mm = pliego {ancho_pliego:.0f}mm - "
+            f"márgenes laterales {margen_lat * 2:.0f}mm)"
         )
 
-    barra_color = 10.0
-    alto_disponible_cropboxes = alto_pliego - pinzas - barra_color
-
-    if alto_necesario > alto_pliego:
+    # Validar alto: páginas NO pueden invadir pinzas ni barra de color
+    if alto_necesario > alto_disponible:
+        exceso = alto_necesario - alto_disponible
+        zonas = []
+        if pinzas > 0:
+            zonas.append(f"pinzas {pinzas:.0f}mm")
+        if barra_color > 0:
+            zonas.append(f"barra de color {barra_color:.0f}mm")
         errores.append(
-            f"Las páginas ({alto_necesario:.1f}mm) exceden el alto total del pliego ({alto_pliego:.1f}mm)"
-        )
-    elif alto_necesario > alto_disponible_cropboxes:
-        exceso = alto_necesario - alto_disponible_cropboxes
-        errores.append(
-            f"Las páginas invaden la zona de pinzas ({pinzas}mm) o barra de color ({barra_color}mm) por {exceso:.1f}mm"
+            f"Las páginas ({alto_necesario:.1f}mm) exceden el alto imprimible "
+            f"({alto_disponible:.1f}mm = pliego {alto_pliego:.0f}mm - "
+            f"{' - '.join(zonas)}) por {exceso:.1f}mm"
         )
 
-    holgura_ancho = ancho_pliego - ancho_necesario
-    holgura_alto = alto_disponible_cropboxes - alto_necesario
+    holgura_ancho = ancho_disponible - ancho_necesario
+    holgura_alto = alto_disponible - alto_necesario
+
+    # Advertencias de holgura mínima
+    if holgura_ancho >= 0 and holgura_ancho < 5:
+        advertencias.append(
+            f"Holgura lateral muy ajustada ({holgura_ancho:.1f}mm). "
+            f"Puede causar problemas de registro."
+        )
+    if holgura_alto >= 0 and holgura_alto < 5:
+        advertencias.append(
+            f"Holgura vertical muy ajustada ({holgura_alto:.1f}mm). "
+            f"Riesgo de invadir zona de pinzas."
+        )
 
     return {
         "valido": len(errores) == 0,
         "advertencias": advertencias,
         "errores": errores,
-        "ancho_disponible": round(ancho_pliego, 2),
-        "alto_disponible": round(alto_disponible_cropboxes, 2),
+        "ancho_pliego": round(ancho_pliego, 2),
+        "alto_pliego": round(alto_pliego, 2),
+        "ancho_disponible": round(ancho_disponible, 2),
+        "alto_disponible": round(alto_disponible, 2),
         "ancho_necesario": round(ancho_necesario, 2),
         "alto_necesario": round(alto_necesario, 2),
-        "holgura_ancho": round(holgura_ancho, 2) if holgura_ancho >= 0 else 0,
-        "holgura_alto": round(holgura_alto, 2) if holgura_alto >= 0 else 0,
+        "holgura_ancho": round(max(0, holgura_ancho), 2),
+        "holgura_alto": round(max(0, holgura_alto), 2),
         "zona_pinzas_mm": pinzas,
-        "margenes_laterales_mm": margen_lateral * 2,
-        "margenes_verticales_mm": margen_superior + margen_inferior
+        "barra_color_mm": barra_color,
+        "margenes_laterales_mm": margen_lat * 2,
     }
 
 
@@ -81,9 +147,9 @@ def calcular_desperdicio_papel(
     alto_pagina: float,
     paginas_ancho: int,
     paginas_alto: int,
-    sangrado: float = 3.0,
-    pinzas: float = 10.0,
-    margen_lateral: float = 5.0,
+    sangrado: float = DEFAULT_SANGRADO,
+    pinzas: float = DEFAULT_PINZAS,
+    margen_lateral: float = DEFAULT_MARGEN_LATERAL,
     margen_superior: float = 5.0,
     margen_inferior: float = 5.0,
     marcas_registro: bool = True,

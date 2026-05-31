@@ -169,6 +169,22 @@ async def auto_imposition(request: ImpositionAutoRequest):
             for s in phase1_result['selected_schemes']
         ]
 
+        # Cache de datos de esquemas dinámicos (para DYN_* que no están en DB)
+        scheme_data_cache = {}
+        for s in phase1_result['selected_schemes']:
+            scheme_data_cache[s['scheme_id']] = {
+                'id': s['scheme_id'],
+                'name': s['name'],
+                'rows': s['rows'],
+                'cols': s['cols'],
+                'pages_per_sheet': s['pages_per_sheet'],
+                'work_style': s.get('work_style', 'SheetWork'),
+                'layout_rotated': s.get('layout_rotated', False),
+                'page_layout': s.get('page_layout'),
+                'page_rotations': s.get('page_rotations'),
+                'config': {'work_style': s.get('work_style', 'SheetWork')}
+            }
+
         # Fase 2: costes y tiempos
         phase2_result = calculate_costs_from_schemes(
             schemes=schemes_for_cost,
@@ -185,7 +201,8 @@ async def auto_imposition(request: ImpositionAutoRequest):
             custom_setup_time=request.custom_setup_time,
             custom_sheets_per_hour=request.custom_sheets_per_hour,
             custom_maculatura=request.custom_maculatura,
-            custom_hourly_cost=request.custom_hourly_cost
+            custom_hourly_cost=request.custom_hourly_cost,
+            scheme_data_cache=scheme_data_cache
         )
 
         return {

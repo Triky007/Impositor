@@ -37,8 +37,9 @@ def validate_scheme_for_dimensions(
         alto_pagina_val = ancho_pagina if layout_rotated else alto_pagina
 
         work_style = scheme.get('work_style', 'SheetWork')
-        if isinstance(scheme.get('config'), dict):
-            work_style = scheme['config'].get('work_style', work_style)
+        config = scheme.get('config', {}) or {}
+        if isinstance(config, dict):
+            work_style = config.get('work_style', work_style)
 
         paginas_ancho_val = scheme['cols']
         paginas_alto_val = scheme['rows']
@@ -46,6 +47,16 @@ def validate_scheme_for_dimensions(
         is_digital = machine_type == 'Digital' if machine_type else False
         pinzas = 0.0 if is_digital else 10.0
         tiras_control = not is_digital
+
+        # Extraer medianiles del config del esquema
+        medianiles_verticales = config.get('medianiles_verticales', [])
+        medianiles_horizontales = config.get('medianiles_horizontales', [])
+
+        # Si no hay medianiles definidos, usar default de 5mm entre cada col/fila
+        if not medianiles_verticales and paginas_ancho_val > 1:
+            medianiles_verticales = [5.0] * (paginas_ancho_val - 1)
+        if not medianiles_horizontales and paginas_alto_val > 1:
+            medianiles_horizontales = [5.0] * (paginas_alto_val - 1)
 
         validacion = validar_margenes_seguridad(
             ancho_pliego=ancho_pliego,
@@ -55,18 +66,19 @@ def validate_scheme_for_dimensions(
             paginas_ancho=paginas_ancho_val,
             paginas_alto=paginas_alto_val,
             pinzas=pinzas,
-            tiras_control=tiras_control
+            tiras_control=tiras_control,
+            medianiles_verticales=medianiles_verticales,
+            medianiles_horizontales=medianiles_horizontales
         )
 
+        # Aprovechamiento = cobertura física de una cara del pliego
+        # (nunca puede superar 100%, no multiplicar por 2 en WorkAndTurn)
         area_pliego = ancho_pliego * alto_pliego
         area_pagina = ancho_pagina_val * alto_pagina_val
         paginas_por_cara = scheme['cols'] * scheme['rows']
         area_utilizada = area_pagina * paginas_por_cara
 
-        if work_style == 'WorkAndTurn':
-            area_utilizada *= 2
-
-        aprovechamiento = (area_utilizada / area_pliego) * 100 if area_pliego > 0 else 0
+        aprovechamiento = min((area_utilizada / area_pliego) * 100, 100.0) if area_pliego > 0 else 0
         es_valido = not validacion.get('errores')
 
         return es_valido, validacion, aprovechamiento
@@ -76,6 +88,105 @@ def validate_scheme_for_dimensions(
         return False, {'errores': [str(e)]}, 0.0
 
 
+def _calculate_max_fitting(
+    ancho_pliego: float,
+    alto_pliego: float,
+    ancho_pagina: float,
+    alto_pagina: float,
+    sangrado: float = 3.0,
+    pinzas: float = 10.0,
+    barra_color: float = 10.0,
+    medianil: float = 5.0,
+    margen_lateral: float = 5.0
+) -> Tuple[int, int]:
+    """
+    Calcula el máximo de columnas y filas de páginas que caben en la ZONA
+    IMPRIMIBLE del pliego (descontando zonas reservadas).
+
+    Zonas reservadas:
+    - Laterales: margen_lateral × 2 (marcas de corte/registro)
+    - Inferior: pinzas (garra de la máquina)
+    - Superior: barra_color (tira de control)
+
+    Returns: (max_cols, max_rows)
+    """
+    ancho_pagina_con_sangrado = ancho_pagina + (sangrado * 2)
+    alto_pagina_con_sangrado = alto_pagina + (sangrado * 2)
+
+    # Zona imprimible = pliego - zonas reservadas
+    ancho_disponible = ancho_pliego - (margen_lateral * 2)
+    alto_disponible = alto_pliego - pinzas - barra_color
+
+    if ancho_pagina_con_sangrado <= 0 or alto_pagina_con_sangrado <= 0:
+        return 0, 0
+
+    # Verificar que al menos 1 página cabe
+    if ancho_pagina_con_sangrado > ancho_disponible:
+        return 0, 0
+    if alto_pagina_con_sangrado > alto_disponible:
+        return 0, 0
+
+    # Calcular máximo de columnas que caben en el ancho disponible
+    # n páginas + (n-1) medianiles ≤ ancho_disponible
+    max_cols = 1
+    while (max_cols + 1) * ancho_pagina_con_sangrado + max_cols * medianil <= ancho_disponible:
+        max_cols += 1
+
+    # Calcular máximo de filas que caben en el alto disponible
+    max_rows = 1
+    while (max_rows + 1) * alto_pagina_con_sangrado + max_rows * medianil <= alto_disponible:
+        max_rows += 1
+
+    return max_cols, max_rows
+
+
+def _generate_sequential_layout(cols: int, rows: int, work_style: str) -> Dict[str, list]:
+    """
+    Genera un page_layout secuencial para un layout cols×rows.
+
+    Para SheetWork: front y back con numeración estándar de imposición.
+    Para FlatWork: solo front.
+    """
+    pages_per_side = cols * rows
+
+    if work_style == 'FlatWork':
+        front = []
+        page_num = 1
+        for r in range(rows):
+            row_pages = []
+            for c in range(cols):
+                row_pages.append(page_num)
+                page_num += 1
+            front.append(row_pages)
+        return {"front": front}
+
+    # SheetWork / WorkAndTurn / Perfecting: front + back
+    total_pages = pages_per_side * 2
+    front = []
+    back = []
+
+    # Usar numeración estándar de imposición CIP4:
+    # En cada fila: la suma de front[r][c] + back[r][c] = total_pages + 1
+    for r in range(rows):
+        front_row = []
+        back_row = []
+        for c in range(cols):
+            idx = r * cols + c
+            # Alternar par/impar para reproducir el patrón CIP4
+            if (r + c) % 2 == 0:
+                front_page = total_pages - idx
+                back_page = idx + 1
+            else:
+                front_page = idx + 1
+                back_page = total_pages - idx
+            front_row.append(front_page)
+            back_row.append(back_page)
+        front.append(front_row)
+        back.append(back_row)
+
+    return {"front": front, "back": back}
+
+
 def get_validated_schemes(
     ancho_pliego: float,
     alto_pliego: float,
@@ -83,50 +194,169 @@ def get_validated_schemes(
     alto_pagina: float,
     machine_type: Optional[str] = None
 ) -> List[Dict[str, Any]]:
-    """Obtiene todos los esquemas validados para las dimensiones dadas."""
+    """
+    Obtiene todos los esquemas validados para las dimensiones dadas.
+
+    1. Valida los esquemas del catálogo
+    2. Calcula dinámicamente layouts adicionales que caben pero no están en el catálogo
+    """
     all_schemes = list_schemes()
     all_schemes = [s for s in all_schemes if s.get('auto', True)]
 
-    if not all_schemes:
-        log_info("⚠️ No hay esquemas en el catálogo")
-        return []
-
-    log_info(f"📋 Evaluando {len(all_schemes)} esquemas")
+    log_info(f"📋 Evaluando {len(all_schemes)} esquemas del catálogo")
 
     validated = []
-    for scheme in all_schemes:
-        es_valido, validacion, aprovechamiento = validate_scheme_for_dimensions(
-            scheme=scheme,
-            ancho_pliego=ancho_pliego,
-            alto_pliego=alto_pliego,
-            ancho_pagina=ancho_pagina,
-            alto_pagina=alto_pagina,
-            machine_type=machine_type
-        )
+    existing_layouts = set()  # Para rastrear qué layouts ya tenemos
 
-        if es_valido:
+    for scheme in all_schemes:
+        # Probar AMBAS orientaciones de página (normal y rotada 90°)
+        best_result = None
+
+        for try_rotated in [False, True]:
+            ap = alto_pagina if try_rotated else ancho_pagina
+            hp = ancho_pagina if try_rotated else alto_pagina
+
+            # Crear copia del esquema con la rotación forzada
+            scheme_try = dict(scheme)
+            scheme_try['layout_rotated'] = try_rotated
+
+            es_valido, validacion, aprovechamiento = validate_scheme_for_dimensions(
+                scheme=scheme_try,
+                ancho_pliego=ancho_pliego,
+                alto_pliego=alto_pliego,
+                ancho_pagina=ancho_pagina,
+                alto_pagina=alto_pagina,
+                machine_type=machine_type
+            )
+
+            if es_valido:
+                if best_result is None or aprovechamiento > best_result['aprovechamiento']:
+                    best_result = {
+                        'es_valido': True,
+                        'aprovechamiento': aprovechamiento,
+                        'layout_rotated': try_rotated,
+                    }
+
+        if best_result:
             work_style = scheme.get('work_style', 'SheetWork')
             if isinstance(scheme.get('config'), dict):
                 work_style = scheme['config'].get('work_style', work_style)
 
+            rotated = best_result['layout_rotated']
+            name_suffix = ' [R]' if rotated else ''
+
             validated.append({
                 'id': scheme['id'],
-                'name': scheme['name'],
+                'name': scheme['name'] + name_suffix,
                 'xmf': scheme.get('xmf') or scheme['name'],
                 'pages_per_sheet': scheme['pages_per_sheet'],
-                'aprovechamiento': aprovechamiento,
+                'aprovechamiento': best_result['aprovechamiento'],
                 'cols': scheme['cols'],
                 'rows': scheme['rows'],
-                'layout_rotated': scheme.get('layout_rotated', False),
+                'layout_rotated': rotated,
                 'config': scheme.get('config', {}),
                 'page_layout': scheme.get('page_layout', {}),
                 'page_rotations': scheme.get('page_rotations'),
                 'work_style': work_style
             })
-            log_info(f"  ✅ {scheme['name']}: {scheme['pages_per_sheet']} pág/pliego, {aprovechamiento:.1f}%")
+            existing_layouts.add((scheme['cols'], scheme['rows'], work_style))
+            log_info(f"  ✅ {scheme['name']}{name_suffix}: {scheme['pages_per_sheet']} pág/pliego, {best_result['aprovechamiento']:.1f}%")
         else:
-            log_info(f"  ❌ {scheme['name']}: {validacion.get('errores', [])}")
+            log_info(f"  ❌ {scheme['name']}: no cabe en ninguna orientación")
 
+    # Generar dinámicamente esquemas adicionales que caben
+    is_digital = machine_type == 'Digital' if machine_type else False
+    pinzas = 0.0 if is_digital else 10.0
+    medianil = 5.0
+
+    # Probar orientación normal y rotada
+    for rotated, ap, hp in [(False, ancho_pagina, alto_pagina), (True, alto_pagina, ancho_pagina)]:
+        max_cols, max_rows = _calculate_max_fitting(
+            ancho_pliego=ancho_pliego,
+            alto_pliego=alto_pliego,
+            ancho_pagina=ap,
+            alto_pagina=hp,
+            pinzas=pinzas,
+            medianil=medianil
+        )
+
+        if max_cols <= 0 or max_rows <= 0:
+            continue
+
+        for work_style_gen in ['SheetWork', 'WorkAndTurn', 'FlatWork', 'Perfecting']:
+            for cols in range(1, max_cols + 1):
+                for rows in range(1, max_rows + 1):
+                    layout_key = (cols, rows, work_style_gen)
+                    if layout_key in existing_layouts:
+                        continue
+
+                    # Calcular pages_per_sheet
+                    pages_per_side = cols * rows
+                    if work_style_gen == 'FlatWork':
+                        pps = pages_per_side
+                    else:
+                        pps = pages_per_side * 2
+
+                    # Solo generar si da un pps > 0 y único
+                    if pps <= 0:
+                        continue
+
+                    # Generar medianiles para validación
+                    med_v = [medianil] * (cols - 1) if cols > 1 else []
+                    med_h = [medianil] * (rows - 1) if rows > 1 else []
+
+                    # Verificar que realmente cabe en la zona imprimible
+                    ancho_pagina_con_sangrado = ap + 6  # sangrado 3mm × 2
+                    alto_pagina_con_sangrado = hp + 6
+                    barra_color = 10.0
+                    margen_lat = 5.0
+                    ancho_disponible = ancho_pliego - (margen_lat * 2)
+                    alto_disponible = alto_pliego - pinzas - barra_color
+
+                    ancho_necesario = ancho_pagina_con_sangrado * cols + sum(med_v)
+                    alto_necesario = alto_pagina_con_sangrado * rows + sum(med_h)
+
+                    if ancho_necesario > ancho_disponible or alto_necesario > alto_disponible:
+                        continue
+
+                    # Aprovechamiento = cobertura de una cara (max 100%)
+                    area_pliego = ancho_pliego * alto_pliego
+                    area_utilizada = ap * hp * pages_per_side
+                    aprovechamiento = min((area_utilizada / area_pliego * 100), 100.0) if area_pliego > 0 else 0
+
+                    # Generar layout
+                    page_layout = _generate_sequential_layout(cols, rows, work_style_gen)
+
+                    rotated_suffix = "_R" if rotated else ""
+                    dyn_id = f"DYN_{cols}x{rows}_{work_style_gen}{rotated_suffix}"
+                    dyn_name = f"{pps}-UP {cols}×{rows}"
+                    if work_style_gen != 'SheetWork':
+                        dyn_name += f" ({work_style_gen})"
+                    if rotated:
+                        dyn_name += " [R]"
+
+                    validated.append({
+                        'id': dyn_id,
+                        'name': dyn_name,
+                        'xmf': dyn_name,
+                        'pages_per_sheet': pps,
+                        'aprovechamiento': aprovechamiento,
+                        'cols': cols,
+                        'rows': rows,
+                        'layout_rotated': rotated,
+                        'config': {
+                            'sangrado': 3, 'pinzas': pinzas,
+                            'medianiles_verticales': med_v,
+                            'medianiles_horizontales': med_h,
+                            'work_style': work_style_gen
+                        },
+                        'page_layout': page_layout,
+                        'page_rotations': None,
+                        'work_style': work_style_gen
+                    })
+                    existing_layouts.add(layout_key)
+
+    log_info(f"✅ {len(validated)} esquemas válidos en total (catálogo + dinámicos)")
     return validated
 
 
@@ -356,7 +586,8 @@ def calculate_schemes(
                 'count': count,
                 'aprovechamiento': scheme.get('aprovechamiento', 0),
                 'page_layout': scheme.get('page_layout'),
-                'page_rotations': scheme.get('page_rotations')
+                'page_rotations': scheme.get('page_rotations'),
+                'config': scheme.get('config', {})
             })
 
     total_schemes = sum(s['count'] for s in selected_schemes)
@@ -398,6 +629,7 @@ def calculate_costs_from_schemes(
     custom_sheets_per_hour: Optional[int] = None,
     custom_maculatura: Optional[int] = None,
     custom_hourly_cost: Optional[float] = None,
+    scheme_data_cache: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Calcula costes y tiempos a partir de esquemas seleccionados."""
 
@@ -428,11 +660,16 @@ def calculate_costs_from_schemes(
     is_any_workandturn = False
 
     for scheme_ref in schemes:
-        scheme_data = get_scheme(scheme_ref['scheme_id'])
+        sid = scheme_ref['scheme_id']
+        scheme_data = get_scheme(sid)
+        # Fallback: buscar en el cache de esquemas dinámicos
+        if not scheme_data and scheme_data_cache:
+            scheme_data = scheme_data_cache.get(sid)
         if not scheme_data:
+            log_error(f"Esquema '{sid}' no encontrado en DB ni en cache")
             continue
 
-        scheme_name = scheme_data.get("name", scheme_ref['scheme_id'])
+        scheme_name = scheme_data.get("name", sid)
         rows = scheme_data.get("rows", 1)
         cols = scheme_data.get("cols", 1)
         pages_per_sheet = scheme_data.get("pages_per_sheet", rows * cols * 2)

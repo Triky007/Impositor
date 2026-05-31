@@ -375,20 +375,23 @@ const ImpositionCalculator = () => {
                         <SheetPreview
                           anchoPliego={anchoPliego}
                           altoPliego={altoPliego}
-                          anchoPagina={anchoPagina}
-                          altoPagina={altoPagina}
+                          anchoPagina={selectedSchemePreview.layout_rotated ? altoPagina : anchoPagina}
+                          altoPagina={selectedSchemePreview.layout_rotated ? anchoPagina : altoPagina}
                           paginasAncho={selectedSchemePreview.cols}
                           paginasAlto={selectedSchemePreview.rows}
                           sangrado={3}
                           pinzas={10}
+                          barraColor={10}
                           margenLateral={5}
-                          margenSuperior={5}
-                          margenInferior={5}
                           esTiraRetira={selectedSchemePreview.work_style === 'WorkAndTurn'}
-                          sheetType={selectedSchemePreview.work_style === 'WorkAndTurn' ? 'WorkAndTurn' : 'Flat'}
+                          sheetType={selectedSchemePreview.work_style || 'SheetWork'}
                           pageLayout={selectedSchemePreview.page_layout}
                           esquemaNombre={selectedSchemePreview.name}
                           medianil={5}
+                          medianilV={selectedSchemePreview.config?.medianiles_verticales?.length > 0 ? selectedSchemePreview.config.medianiles_verticales : null}
+                          medianilH={selectedSchemePreview.config?.medianiles_horizontales?.length > 0 ? selectedSchemePreview.config.medianiles_horizontales : null}
+                          schemeConfig={selectedSchemePreview.config}
+                          pageRotations={selectedSchemePreview.page_rotations}
                         />
                       </Box>
                     </Box>

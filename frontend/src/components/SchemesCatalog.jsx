@@ -176,24 +176,50 @@ const SchemesCatalog = () => {
 
               <Box sx={{ display: 'flex', justifyContent: 'center' }}>
                 <Box className="sheet-preview-container">
-                  <SheetPreview
-                    anchoPliego={previewScheme.cols * 210 + 100}
-                    altoPliego={previewScheme.rows * 297 + 80}
-                    anchoPagina={210}
-                    altoPagina={297}
-                    paginasAncho={previewScheme.cols}
-                    paginasAlto={previewScheme.rows}
-                    sangrado={3}
-                    pinzas={10}
-                    margenLateral={5}
-                    margenSuperior={5}
-                    margenInferior={5}
-                    esTiraRetira={previewScheme.work_style === 'WorkAndTurn'}
-                    sheetType={previewScheme.work_style === 'WorkAndTurn' ? 'WorkAndTurn' : 'Flat'}
-                    pageLayout={previewScheme.page_layout}
-                    esquemaNombre={previewScheme.name}
-                    medianil={5}
-                  />
+                  {(() => {
+                    const cfg = previewScheme.config || {};
+                    const sangrado = cfg.sangrado || 3;
+                    const pinzas = cfg.pinzas || 10;
+                    const barraColor = cfg.tira_control || 10;
+                    const medV = cfg.medianiles_verticales || [];
+                    const medH = cfg.medianiles_horizontales || [];
+                    const margenLat = 5;
+                    const pW = 210 + sangrado * 2;
+                    const pH = 297 + sangrado * 2;
+                    const totalMedV = medV.reduce((s, v) => s + v, 0);
+                    const totalMedH = medH.reduce((s, v) => s + v, 0);
+                    const cols = previewScheme.cols;
+                    const rows = previewScheme.rows;
+                    const isWT = previewScheme.work_style === 'WorkAndTurn';
+                    const wCols = isWT ? cols * 2 : cols;
+                    const wMed = isWT ? totalMedV * 2 + 20 : totalMedV;
+                    const anchoPliego = pW * wCols + wMed + margenLat * 2 + 40;
+                    const altoPliego = pH * rows + totalMedH + pinzas + barraColor + 30;
+
+                    return (
+                      <SheetPreview
+                        anchoPliego={anchoPliego}
+                        altoPliego={altoPliego}
+                        anchoPagina={210}
+                        altoPagina={297}
+                        paginasAncho={cols}
+                        paginasAlto={rows}
+                        sangrado={sangrado}
+                        pinzas={pinzas}
+                        barraColor={barraColor}
+                        margenLateral={margenLat}
+                        esTiraRetira={isWT}
+                        sheetType={previewScheme.work_style || 'SheetWork'}
+                        pageLayout={previewScheme.page_layout}
+                        esquemaNombre={previewScheme.name}
+                        medianil={5}
+                        medianilV={medV.length > 0 ? medV : null}
+                        medianilH={medH.length > 0 ? medH : null}
+                        schemeConfig={cfg}
+                        pageRotations={previewScheme.page_rotations}
+                      />
+                    );
+                  })()}
                 </Box>
               </Box>
             </Box>
