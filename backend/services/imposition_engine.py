@@ -518,29 +518,55 @@ def calculate_schemes(
     selected_scheme_ids = selection['selected_scheme_ids']
     method = selection['method']
 
-    # Construir respuesta detallada
-    selected_schemes = []
+    # Construir respuesta: desenrollar esquemas con paginación secuencial
+    # Cada pliego recibe sus propios números de página (1-N, N+1-M, etc.)
+    scheme_instances = []
     for scheme_id, count in scheme_counts.items():
         scheme = next((s for s in validated_schemes if s['id'] == scheme_id), None)
         if scheme:
-            selected_schemes.append({
-                'scheme_id': scheme['id'],
-                'name': scheme['name'],
-                'xmf': scheme.get('xmf') or scheme['name'],
-                'rows': scheme['rows'],
-                'cols': scheme['cols'],
-                'pages_per_sheet': scheme['pages_per_sheet'],
-                'work_style': scheme.get('work_style', 'SheetWork'),
-                'layout_rotated': scheme.get('layout_rotated', False),
-                'count': count,
-                'aprovechamiento': scheme.get('aprovechamiento', 0),
-                'page_layout': scheme.get('page_layout'),
-                'page_rotations': scheme.get('page_rotations'),
-                'config': scheme.get('config', {}),
-                'copies_h': scheme.get('copies_h', 1),
-                'copies_v': scheme.get('copies_v', 1),
-                'copies_on_sheet': scheme.get('copies_on_sheet', 1),
-            })
+            for _ in range(count):
+                scheme_instances.append(scheme)
+
+    # Ordenar por pages_per_sheet descendente (pliegos grandes primero)
+    scheme_instances.sort(key=lambda s: -s['pages_per_sheet'])
+
+    # Asignar paginación secuencial con offset
+    selected_schemes = []
+    page_offset = 0
+
+    for scheme in scheme_instances:
+        pps = scheme['pages_per_sheet']
+        original_layout = scheme.get('page_layout', {})
+
+        # Crear page_layout con offset de páginas
+        offset_layout = {}
+        for side_key in ['front', 'back']:
+            if side_key in original_layout:
+                offset_layout[side_key] = [
+                    [page + page_offset for page in row]
+                    for row in original_layout[side_key]
+                ]
+
+        selected_schemes.append({
+            'scheme_id': scheme['id'],
+            'name': scheme['name'],
+            'xmf': scheme.get('xmf') or scheme['name'],
+            'rows': scheme['rows'],
+            'cols': scheme['cols'],
+            'pages_per_sheet': pps,
+            'work_style': scheme.get('work_style', 'SheetWork'),
+            'layout_rotated': scheme.get('layout_rotated', False),
+            'count': 1,
+            'aprovechamiento': scheme.get('aprovechamiento', 0),
+            'page_layout': offset_layout,
+            'page_rotations': scheme.get('page_rotations'),
+            'config': scheme.get('config', {}),
+            'copies_h': scheme.get('copies_h', 1),
+            'copies_v': scheme.get('copies_v', 1),
+            'copies_on_sheet': scheme.get('copies_on_sheet', 1),
+        })
+
+        page_offset += pps
 
     total_schemes = sum(s['count'] for s in selected_schemes)
     total_pages = sum(s['pages_per_sheet'] * s['count'] for s in selected_schemes)
