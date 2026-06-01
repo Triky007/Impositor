@@ -334,112 +334,7 @@ def get_validated_schemes(
         else:
             log_info(f"  ❌ {scheme['name']}: no cabe en ninguna orientación")
 
-    # Generar dinámicamente esquemas adicionales que caben
-    is_digital = machine_type == 'Digital' if machine_type else False
-    pinzas = 0.0 if is_digital else 10.0
-    medianil = 5.0
-
-    # Probar orientación normal y rotada
-    for rotated, ap, hp in [(False, ancho_pagina, alto_pagina), (True, alto_pagina, ancho_pagina)]:
-        max_cols, max_rows = _calculate_max_fitting(
-            ancho_pliego=ancho_pliego,
-            alto_pliego=alto_pliego,
-            ancho_pagina=ap,
-            alto_pagina=hp,
-            pinzas=pinzas,
-            medianil=medianil
-        )
-
-        if max_cols <= 0 or max_rows <= 0:
-            continue
-
-        for work_style_gen in ['SheetWork']:
-            for cols in range(1, max_cols + 1):
-                for rows in range(1, max_rows + 1):
-                    layout_key = (cols, rows, work_style_gen)
-                    if layout_key in existing_layouts:
-                        continue
-
-                    # Calcular pages_per_sheet
-                    pages_per_side = cols * rows
-                    if work_style_gen == 'FlatWork':
-                        pps = pages_per_side
-                    else:
-                        pps = pages_per_side * 2
-
-                    # Solo generar si da un pps > 0 y único
-                    if pps <= 0:
-                        continue
-
-                    # Generar medianiles para validación
-                    med_v = [medianil] * (cols - 1) if cols > 1 else []
-                    med_h = [medianil] * (rows - 1) if rows > 1 else []
-
-                    # Verificar que realmente cabe en la zona imprimible
-                    ancho_pagina_con_sangrado = ap + 6  # sangrado 3mm × 2
-                    alto_pagina_con_sangrado = hp + 6
-                    barra_color = 10.0
-                    margen_lat = 5.0
-                    ancho_disponible = ancho_pliego - (margen_lat * 2)
-                    alto_disponible = alto_pliego - pinzas - barra_color
-
-                    ancho_necesario = ancho_pagina_con_sangrado * cols + sum(med_v)
-                    alto_necesario = alto_pagina_con_sangrado * rows + sum(med_h)
-
-                    if ancho_necesario > ancho_disponible or alto_necesario > alto_disponible:
-                        continue
-
-                    # Aprovechamiento = cobertura de una cara (max 100%)
-                    area_pliego = ancho_pliego * alto_pliego
-                    area_utilizada = ap * hp * pages_per_side
-                    aprovechamiento = min((area_utilizada / area_pliego * 100), 100.0) if area_pliego > 0 else 0
-
-                    # Generar layout
-                    page_layout = _generate_sequential_layout(cols, rows, work_style_gen)
-
-                    rotated_suffix = "_R" if rotated else ""
-                    dyn_id = f"DYN_{cols}x{rows}_{work_style_gen}{rotated_suffix}"
-                    dyn_name = f"{pps}-UP {cols}×{rows}"
-                    if work_style_gen != 'SheetWork':
-                        dyn_name += f" ({work_style_gen})"
-                    if rotated:
-                        dyn_name += " [R]"
-
-                    # Calcular copias del esquema dinámico en el pliego
-                    dyn_block_w, dyn_block_h = _calculate_block_dimensions(
-                        ap, hp, cols, rows, sangrado=3.0,
-                        medianiles_v=med_v, medianiles_h=med_h
-                    )
-                    dyn_copies_h, dyn_copies_v, dyn_copies_total = _calculate_copies_on_sheet(
-                        ancho_pliego, alto_pliego, dyn_block_w, dyn_block_h,
-                        pinzas=pinzas
-                    )
-
-                    validated.append({
-                        'id': dyn_id,
-                        'name': dyn_name,
-                        'xmf': dyn_name,
-                        'pages_per_sheet': pps,
-                        'aprovechamiento': aprovechamiento,
-                        'cols': cols,
-                        'rows': rows,
-                        'layout_rotated': rotated,
-                        'config': {
-                            'sangrado': 3, 'pinzas': pinzas,
-                            'medianiles_verticales': med_v,
-                            'medianiles_horizontales': med_h,
-                            'work_style': work_style_gen
-                        },
-                        'page_layout': page_layout,
-                        'page_rotations': None,
-                        'work_style': work_style_gen,
-                        'copies_h': dyn_copies_h,
-                        'copies_v': dyn_copies_v,
-                        'copies_on_sheet': dyn_copies_total,
-                    })
-                    existing_layouts.add(layout_key)
-
-    log_info(f"✅ {len(validated)} esquemas válidos en total (catálogo + dinámicos)")
+    log_info(f"✅ {len(validated)} esquemas CIP4 válidos")
     return validated
 
 
@@ -499,23 +394,11 @@ def _select_dynamic_programming(
     - Queremos minimizar el exceso (overshoot)
     """
     # Obtener valores únicos de pages_per_sheet con sus esquemas
-    # Priorizar esquemas CIP4 del catálogo sobre los dinámicos
     pps_to_scheme = {}
     for scheme in validated_schemes:
         pps = scheme['pages_per_sheet']
         if pps not in pps_to_scheme:
             pps_to_scheme[pps] = scheme
-        else:
-            existing = pps_to_scheme[pps]
-            existing_is_cip4 = existing['id'].startswith('CIP4_')
-            new_is_cip4 = scheme['id'].startswith('CIP4_')
-            # CIP4 siempre gana sobre dinámico
-            if new_is_cip4 and not existing_is_cip4:
-                pps_to_scheme[pps] = scheme
-            elif not new_is_cip4 and existing_is_cip4:
-                pass  # Mantener CIP4
-            elif scheme.get('aprovechamiento', 0) > existing.get('aprovechamiento', 0):
-                pps_to_scheme[pps] = scheme
 
     denominations = sorted(pps_to_scheme.keys())
 
@@ -617,41 +500,11 @@ def calculate_schemes(
         machine_type=machine_type
     )
 
-    single_sided = (front_colors == 0) or (back_colors == 0)
-
-    if single_sided:
-        validated_schemes = [s for s in validated_schemes if s.get('work_style') == 'FlatWork']
-    else:
-        if print_units and print_units >= 8:
-            log_info(f"⚡ Máquina de {print_units} cuerpos: filtrando solo Perfecting")
-            validated_schemes = [s for s in validated_schemes if s.get('work_style') == 'Perfecting']
-        else:
-            log_info(f"⚡ Máquina de {print_units if print_units else '<8'} cuerpos: excluyendo Perfecting y FlatWork")
-            validated_schemes = [
-                s for s in validated_schemes
-                if s.get('work_style') not in ('FlatWork', 'Perfecting')
-            ]
-
     if not validated_schemes:
-        if single_sided:
-            raise ValueError("No hay esquemas 'FlatWork' compatibles.")
-        if print_units and print_units >= 8:
-            raise ValueError(
-                f"La máquina de {print_units} cuerpos requiere esquemas 'Perfecting'. "
-                "No se encontraron compatibles."
-            )
-        raise ValueError("No hay esquemas compatibles para las dimensiones dadas.")
+        raise ValueError("No hay esquemas CIP4 compatibles para las dimensiones dadas.")
 
-    # Ordenar por pages_per_sheet descendente, priorizar CIP4, luego aprovechamiento
-    is_landscape = ancho_pagina > alto_pagina
-
-    def _sort_key(scheme):
-        pps = scheme["pages_per_sheet"]
-        is_cip4 = 0 if scheme.get("id", "").startswith("CIP4_") else 1
-        util = scheme.get("aprovechamiento", 0)
-        return (-pps, is_cip4, -util, scheme.get("name", ""))
-
-    validated_schemes.sort(key=_sort_key)
+    # Ordenar por pages_per_sheet descendente
+    validated_schemes.sort(key=lambda s: (-s["pages_per_sheet"], s.get("name", "")))
 
     log_info(f"✅ {len(validated_schemes)} esquemas válidos")
 
