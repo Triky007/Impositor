@@ -182,7 +182,8 @@ async def auto_imposition(request: ImpositionAutoRequest):
                 'layout_rotated': s.get('layout_rotated', False),
                 'page_layout': s.get('page_layout'),
                 'page_rotations': s.get('page_rotations'),
-                'config': s.get('config', {'work_style': s.get('work_style', 'SheetWork')})
+                'config': s.get('config', {'work_style': s.get('work_style', 'SheetWork')}),
+                'copies_on_sheet': s.get('copies_on_sheet', 1),
             }
 
         # Fase 2: costes y tiempos

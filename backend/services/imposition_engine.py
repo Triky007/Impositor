@@ -140,6 +140,56 @@ def _calculate_max_fitting(
     return max_cols, max_rows
 
 
+CALLE_BETWEEN_COPIES = 10.0  # mm de separación entre esquemas clonados
+
+
+def _calculate_copies_on_sheet(
+    ancho_pliego: float,
+    alto_pliego: float,
+    block_width: float,
+    block_height: float,
+    pinzas: float = 10.0,
+    barra_color: float = 10.0,
+    margen_lateral: float = 5.0,
+    calle: float = CALLE_BETWEEN_COPIES
+) -> Tuple[int, int, int]:
+    """
+    Calcula cuántas copias de un bloque de esquema caben en el pliego.
+    Returns: (copies_h, copies_v, total_copies)
+    """
+    available_width = ancho_pliego - 2 * margen_lateral
+    available_height = alto_pliego - pinzas - barra_color
+
+    if block_width <= 0 or block_height <= 0:
+        return 1, 1, 1
+
+    # n copias necesitan: n * block + (n-1) * calle <= available
+    copies_h = max(1, int((available_width + calle) / (block_width + calle)))
+    copies_v = max(1, int((available_height + calle) / (block_height + calle)))
+
+    # Verificar que realmente caben
+    while copies_h > 1 and copies_h * block_width + (copies_h - 1) * calle > available_width:
+        copies_h -= 1
+    while copies_v > 1 and copies_v * block_height + (copies_v - 1) * calle > available_height:
+        copies_v -= 1
+
+    return copies_h, copies_v, copies_h * copies_v
+
+
+def _calculate_block_dimensions(
+    ancho_pagina: float, alto_pagina: float,
+    cols: int, rows: int,
+    sangrado: float = 3.0,
+    medianiles_v: list = None, medianiles_h: list = None
+) -> Tuple[float, float]:
+    """Calcula las dimensiones de un bloque de esquema (ancho, alto) en mm."""
+    mv = medianiles_v or ([5.0] * (cols - 1) if cols > 1 else [])
+    mh = medianiles_h or ([5.0] * (rows - 1) if rows > 1 else [])
+    block_w = (ancho_pagina + sangrado * 2) * cols + sum(mv)
+    block_h = (alto_pagina + sangrado * 2) * rows + sum(mh)
+    return block_w, block_h
+
+
 def _generate_sequential_layout(cols: int, rows: int, work_style: str) -> Dict[str, list]:
     """
     Genera un page_layout secuencial para un layout cols×rows.
@@ -245,6 +295,22 @@ def get_validated_schemes(
             rotated = best_result['layout_rotated']
             name_suffix = ' [R]' if rotated else ''
 
+            # Calcular copias del esquema en el pliego (step-up)
+            conf = scheme.get('config', {}) or {}
+            mv = conf.get('medianiles_verticales', [])
+            mh = conf.get('medianiles_horizontales', [])
+            ap_eff = alto_pagina if rotated else ancho_pagina
+            hp_eff = ancho_pagina if rotated else alto_pagina
+            block_w, block_h = _calculate_block_dimensions(
+                ap_eff, hp_eff, scheme['cols'], scheme['rows'],
+                sangrado=3.0, medianiles_v=mv, medianiles_h=mh
+            )
+            is_dig = machine_type == 'Digital' if machine_type else False
+            copies_h, copies_v, copies_total = _calculate_copies_on_sheet(
+                ancho_pliego, alto_pliego, block_w, block_h,
+                pinzas=0.0 if is_dig else 10.0
+            )
+
             validated.append({
                 'id': scheme['id'],
                 'name': scheme['name'] + name_suffix,
@@ -257,10 +323,14 @@ def get_validated_schemes(
                 'config': scheme.get('config', {}),
                 'page_layout': scheme.get('page_layout', {}),
                 'page_rotations': scheme.get('page_rotations'),
-                'work_style': work_style
+                'work_style': work_style,
+                'copies_h': copies_h,
+                'copies_v': copies_v,
+                'copies_on_sheet': copies_total,
             })
             existing_layouts.add((scheme['cols'], scheme['rows'], work_style))
-            log_info(f"  ✅ {scheme['name']}{name_suffix}: {scheme['pages_per_sheet']} pág/pliego, {best_result['aprovechamiento']:.1f}%")
+            copies_str = f" ×{copies_total}" if copies_total > 1 else ""
+            log_info(f"  ✅ {scheme['name']}{name_suffix}: {scheme['pages_per_sheet']} pág/pliego, {best_result['aprovechamiento']:.1f}%{copies_str}")
         else:
             log_info(f"  ❌ {scheme['name']}: no cabe en ninguna orientación")
 
@@ -283,7 +353,7 @@ def get_validated_schemes(
         if max_cols <= 0 or max_rows <= 0:
             continue
 
-        for work_style_gen in ['SheetWork', 'WorkAndTurn', 'FlatWork', 'Perfecting']:
+        for work_style_gen in ['SheetWork']:
             for cols in range(1, max_cols + 1):
                 for rows in range(1, max_rows + 1):
                     layout_key = (cols, rows, work_style_gen)
@@ -335,6 +405,16 @@ def get_validated_schemes(
                     if rotated:
                         dyn_name += " [R]"
 
+                    # Calcular copias del esquema dinámico en el pliego
+                    dyn_block_w, dyn_block_h = _calculate_block_dimensions(
+                        ap, hp, cols, rows, sangrado=3.0,
+                        medianiles_v=med_v, medianiles_h=med_h
+                    )
+                    dyn_copies_h, dyn_copies_v, dyn_copies_total = _calculate_copies_on_sheet(
+                        ancho_pliego, alto_pliego, dyn_block_w, dyn_block_h,
+                        pinzas=pinzas
+                    )
+
                     validated.append({
                         'id': dyn_id,
                         'name': dyn_name,
@@ -352,7 +432,10 @@ def get_validated_schemes(
                         },
                         'page_layout': page_layout,
                         'page_rotations': None,
-                        'work_style': work_style_gen
+                        'work_style': work_style_gen,
+                        'copies_h': dyn_copies_h,
+                        'copies_v': dyn_copies_v,
+                        'copies_on_sheet': dyn_copies_total,
                     })
                     existing_layouts.add(layout_key)
 
@@ -416,11 +499,23 @@ def _select_dynamic_programming(
     - Queremos minimizar el exceso (overshoot)
     """
     # Obtener valores únicos de pages_per_sheet con sus esquemas
+    # Priorizar esquemas CIP4 del catálogo sobre los dinámicos
     pps_to_scheme = {}
     for scheme in validated_schemes:
         pps = scheme['pages_per_sheet']
-        if pps not in pps_to_scheme or scheme.get('aprovechamiento', 0) > pps_to_scheme[pps].get('aprovechamiento', 0):
+        if pps not in pps_to_scheme:
             pps_to_scheme[pps] = scheme
+        else:
+            existing = pps_to_scheme[pps]
+            existing_is_cip4 = existing['id'].startswith('CIP4_')
+            new_is_cip4 = scheme['id'].startswith('CIP4_')
+            # CIP4 siempre gana sobre dinámico
+            if new_is_cip4 and not existing_is_cip4:
+                pps_to_scheme[pps] = scheme
+            elif not new_is_cip4 and existing_is_cip4:
+                pass  # Mantener CIP4
+            elif scheme.get('aprovechamiento', 0) > existing.get('aprovechamiento', 0):
+                pps_to_scheme[pps] = scheme
 
     denominations = sorted(pps_to_scheme.keys())
 
@@ -547,13 +642,14 @@ def calculate_schemes(
             )
         raise ValueError("No hay esquemas compatibles para las dimensiones dadas.")
 
-    # Ordenar por pages_per_sheet descendente, luego aprovechamiento
+    # Ordenar por pages_per_sheet descendente, priorizar CIP4, luego aprovechamiento
     is_landscape = ancho_pagina > alto_pagina
 
     def _sort_key(scheme):
         pps = scheme["pages_per_sheet"]
+        is_cip4 = 0 if scheme.get("id", "").startswith("CIP4_") else 1
         util = scheme.get("aprovechamiento", 0)
-        return (-pps, -util, scheme.get("name", ""))
+        return (-pps, is_cip4, -util, scheme.get("name", ""))
 
     validated_schemes.sort(key=_sort_key)
 
@@ -587,7 +683,10 @@ def calculate_schemes(
                 'aprovechamiento': scheme.get('aprovechamiento', 0),
                 'page_layout': scheme.get('page_layout'),
                 'page_rotations': scheme.get('page_rotations'),
-                'config': scheme.get('config', {})
+                'config': scheme.get('config', {}),
+                'copies_h': scheme.get('copies_h', 1),
+                'copies_v': scheme.get('copies_v', 1),
+                'copies_on_sheet': scheme.get('copies_on_sheet', 1),
             })
 
     total_schemes = sum(s['count'] for s in selected_schemes)
@@ -696,8 +795,9 @@ def calculate_costs_from_schemes(
         num_sheets = scheme_ref.get('count', 1)
         scheme_total_pages = pages_per_sheet * num_sheets
 
-        # Pliegos físicos
-        ejemplares_por_pliego = 2 if es_tira_retira else 1
+        # Pliegos físicos (con step-up: copias del esquema en el mismo pliego)
+        copies_on_sheet = scheme_data.get('copies_on_sheet', 1)
+        ejemplares_por_pliego = copies_on_sheet * (2 if es_tira_retira else 1)
         physical_sheets = math.ceil((num_sheets * copies) / ejemplares_por_pliego)
 
         # Planchas

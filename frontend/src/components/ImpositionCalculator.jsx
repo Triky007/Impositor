@@ -25,8 +25,8 @@ const ImpositionCalculator = () => {
   const [copies, setCopies] = useState(1000);
   const [anchoPagina, setAnchoPagina] = useState(210);
   const [altoPagina, setAltoPagina] = useState(297);
-  const [anchoPliego, setAnchoPliego] = useState(700);
-  const [altoPliego, setAltoPliego] = useState(1000);
+  const [anchoPliego, setAnchoPliego] = useState(1000);
+  const [altoPliego, setAltoPliego] = useState(700);
   const [frontColors, setFrontColors] = useState(4);
   const [backColors, setBackColors] = useState(4);
   const [bindingType, setBindingType] = useState('gathering');
@@ -405,6 +405,8 @@ const ImpositionCalculator = () => {
                           pageRotations={selectedSchemePreview.page_rotations}
                           layoutRotated={selectedSchemePreview.layout_rotated}
                           tipoPlegado={tipoPlegado}
+                          copiesH={selectedSchemePreview.copies_h || 1}
+                          copiesV={selectedSchemePreview.copies_v || 1}
                         />
                       </Box>
                     </Box>

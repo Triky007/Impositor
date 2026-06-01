@@ -33,6 +33,8 @@ const SheetPreview = ({
   pageRotations = null,
   layoutRotated = false,
   tipoPlegado = 'cabezaPie',
+  copiesH = 1,
+  copiesV = 1,
 }) => {
   const [lado, setLado] = useState('cara');
 
@@ -92,7 +94,7 @@ const SheetPreview = ({
   // Determinar layout actual (front o back)
   const showToggle = !isSingleSided && pageLayout?.back;
 
-  const renderLayout = (layoutData, side, offsetX = 0) => {
+  const renderLayout = (layoutData, side, forcedStartX = null, forcedStartY = null) => {
     if (!layoutData) return;
     const numFilas = layoutData.length;
     const numCols = layoutData[0]?.length || 0;
@@ -107,9 +109,11 @@ const SheetPreview = ({
     const anchoBloque = anchoPagSangEsc * numCols + totalMedV;
     const altoBloque = altoPagSangEsc * numFilas + totalMedH;
 
-    // Centrar dentro de la zona imprimible
-    const startX = margenLatEsc + offsetX + (anchoImprimible - anchoBloque - offsetX) / 2;
-    const startY = barraColorEsc + (altoImprimible - altoBloque) / 2;
+    // Usar posición forzada o centrar dentro de la zona imprimible
+    const startX = forcedStartX !== null ? forcedStartX
+      : margenLatEsc + (anchoImprimible - anchoBloque) / 2;
+    const startY = forcedStartY !== null ? forcedStartY
+      : barraColorEsc + (altoImprimible - altoBloque) / 2;
 
     // Posiciones X de cada columna
     const colPositions = [];
@@ -119,7 +123,6 @@ const SheetPreview = ({
       cx += anchoPagSangEsc;
       if (c < numCols - 1) {
         const medWidth = (medV[c] || medianil) * escala;
-        // Agregar medianil vertical
         medianiles.push({
           x: cx, y: startY,
           width: medWidth, height: altoBloque,
@@ -138,7 +141,6 @@ const SheetPreview = ({
       ry += altoPagSangEsc;
       if (r < numFilas - 1) {
         const medHeight = (medH[r] || medianil) * escala;
-        // Agregar medianil horizontal
         medianiles.push({
           x: startX, y: ry,
           width: anchoBloque, height: medHeight,
@@ -150,40 +152,19 @@ const SheetPreview = ({
     }
 
     // Posicionar páginas con rotación según tipoPlegado
-    const rotSide = lado === 'cara' ? 'front' : 'back';
-    const rotData = pageRotations?.[rotSide] || pageRotations?.front;
     const layoutNumFilas = layoutData.length;
 
     layoutData.forEach((fila, fi) => {
       fila.forEach((numPagina, ci) => {
-        let rotation;
+        let rotation = layoutRotated ? 90 : 0;
 
-        if (rotData?.[fi]?.[ci] != null) {
-          // Rotaciones explícitas del esquema CIP4
-          rotation = rotData[fi][ci];
-        } else {
-          // Auto-calcular según layoutRotated y tipoPlegado
-          const baseRot = layoutRotated ? 90 : 0;
+        if (layoutNumFilas > 1) {
+          const isTopHalf = fi < Math.ceil(layoutNumFilas / 2);
 
-          // Determinar el grupo de díptico: cada 2 filas (rotado) o 2 cols (normal)
-          const dipticoGroup = layoutRotated ? Math.floor(fi / 2) : Math.floor(ci / 2);
-          const posInDiptico = layoutRotated ? (fi % 2) : (ci % 2);
-
-          // tipoPlegado afecta la orientación entre dípticos
-          // Solo si hay más de un grupo de dípticos (>2 filas rotado, >2 cols normal)
-          const numGroups = layoutRotated
-            ? Math.ceil(layoutNumFilas / 2)
-            : Math.ceil((fila.length) / 2);
-
-          if (numGroups <= 1 || tipoPlegado === 'cabezaPie') {
-            // Cabeza con Pie: todas las páginas misma orientación
-            rotation = baseRot;
-          } else if (tipoPlegado === 'cabezaCabeza') {
-            // Cabeza con Cabeza: grupos pares cabeza normal, impares cabeza invertida
-            rotation = dipticoGroup % 2 === 0 ? baseRot : (baseRot + 180) % 360;
-          } else {
-            // Pie con Pie: grupos pares normal, impares invertidos (inverso de cabezaCabeza)
-            rotation = dipticoGroup % 2 === 0 ? (baseRot + 180) % 360 : baseRot;
+          if (tipoPlegado === 'cabezaCabeza') {
+            rotation = isTopHalf ? (rotation + 180) % 360 : rotation;
+          } else if (tipoPlegado === 'piePie') {
+            rotation = isTopHalf ? rotation : (rotation + 180) % 360;
           }
         }
 
@@ -199,11 +180,63 @@ const SheetPreview = ({
   };
 
   if (pageLayout) {
-    // Mostrar front o back según toggle (para TODOS los work styles)
     const ladoKey = lado === 'cara' ? 'front' : 'back';
     const layoutCara = pageLayout[ladoKey] || pageLayout.front;
     const sideLabel = pageLayout[ladoKey] ? ladoKey : 'front';
-    renderLayout(layoutCara, sideLabel);
+    const nCopiesH = copiesH || 1;
+    const nCopiesV = copiesV || 1;
+
+    if (nCopiesH === 1 && nCopiesV === 1) {
+      // Una sola copia: centrar como siempre
+      renderLayout(layoutCara, sideLabel);
+    } else {
+      // Multi-copy (step-up): calcular ensemble y distribuir
+      const numFilas = layoutCara.length;
+      const numCols = layoutCara[0]?.length || 0;
+      const medV = medianilV || (numCols > 1 ? Array(numCols - 1).fill(medianil) : []);
+      const medH = medianilH || (numFilas > 1 ? Array(numFilas - 1).fill(medianil) : []);
+      const totalMedV = medV.reduce((s, v) => s + v, 0) * escala;
+      const totalMedH = medH.reduce((s, v) => s + v, 0) * escala;
+
+      const blockWidth = anchoPagSangEsc * numCols + totalMedV;
+      const blockHeight = altoPagSangEsc * numFilas + totalMedH;
+      const calleEsc = 10 * escala; // 10mm de calle
+
+      // Dimensiones totales del ensemble
+      const totalWidth = blockWidth * nCopiesH + calleEsc * (nCopiesH - 1);
+      const totalHeight = blockHeight * nCopiesV + calleEsc * (nCopiesV - 1);
+
+      // Centrar ensemble en la zona imprimible
+      const ensStartX = margenLatEsc + (anchoImprimible - totalWidth) / 2;
+      const ensStartY = barraColorEsc + (altoImprimible - totalHeight) / 2;
+
+      for (let cv = 0; cv < nCopiesV; cv++) {
+        for (let ch = 0; ch < nCopiesH; ch++) {
+          const copyX = ensStartX + ch * (blockWidth + calleEsc);
+          const copyY = ensStartY + cv * (blockHeight + calleEsc);
+          renderLayout(layoutCara, sideLabel, copyX, copyY);
+        }
+      }
+
+      // Añadir calles (separadores entre copias) - verticales
+      for (let ch = 0; ch < nCopiesH - 1; ch++) {
+        const calleX = ensStartX + (ch + 1) * blockWidth + ch * calleEsc;
+        medianiles.push({
+          x: calleX, y: ensStartY,
+          width: calleEsc, height: totalHeight,
+          label: '10mm', orientation: 'vertical', isSeparator: true,
+        });
+      }
+      // Calles horizontales
+      for (let cv = 0; cv < nCopiesV - 1; cv++) {
+        const calleY = ensStartY + (cv + 1) * blockHeight + cv * calleEsc;
+        medianiles.push({
+          x: ensStartX, y: calleY,
+          width: totalWidth, height: calleEsc,
+          label: '10mm', orientation: 'horizontal', isSeparator: true,
+        });
+      }
+    }
   }
 
   // ============================================================

@@ -76,12 +76,12 @@ CIP4_STANDARD_SCHEMES = [
         "cols": 2,
         "pages_per_sheet": 8,
         "page_layout": {
-            "front": [[8, 1], [5, 4]],
-            "back": [[6, 3], [7, 2]]
+            "front": [[8, 1], [4, 5]],
+            "back": [[3, 6], [7, 2]]
         },
         "page_rotations": {
-            "front": [[0, 0], [0, 0]],
-            "back": [[0, 0], [0, 0]]
+            "front": [[0, 0], [180, 180]],
+            "back": [[180, 180], [0, 0]]
         },
         "layout_rotated": False,
         "work_style": "SheetWork",
@@ -114,8 +114,8 @@ CIP4_STANDARD_SCHEMES = [
             "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
         },
         "page_rotations": {
-            "front": [[0, 0, 0, 0], [0, 0, 0, 0]],
-            "back": [[0, 0, 0, 0], [0, 0, 0, 0]]
+            "front": [[0, 0, 180, 180], [180, 180, 0, 0]],
+            "back": [[180, 180, 0, 0], [0, 0, 180, 180]]
         },
         "layout_rotated": False,
         "work_style": "SheetWork",
@@ -136,209 +136,6 @@ CIP4_STANDARD_SCHEMES = [
                 {"orientation": "horizontal", "index": 0, "is_spine": False}
             ],
             "spine": {"orientation": "vertical", "fold_indices": [0, 2]}
-        }
-    },
-    # WorkAndTurn variants
-    {
-        "id": "CIP4_F4_1_WT",
-        "name": "F4-1 Tira/Retira",
-        "xmf": "F4-1",
-        "rows": 1,
-        "cols": 2,
-        "pages_per_sheet": 4,
-        "page_layout": {"front": [[4, 1]], "back": [[2, 3]]},
-        "page_rotations": {"front": [[0, 0]], "back": [[0, 0]]},
-        "layout_rotated": False,
-        "work_style": "WorkAndTurn",
-        "auto": True,
-        "description": "F4-1 en modalidad Tira y Retira. Imprime ambas caras con una sola plancha.",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5], "medianiles_horizontales": [],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "WorkAndTurn",
-            "folds": [
-                {"orientation": "vertical", "index": 0, "is_spine": True}
-            ],
-            "spine": {"orientation": "vertical", "fold_index": 0}
-        }
-    },
-    {
-        "id": "CIP4_F8_7_WT",
-        "name": "F8-7 Tira/Retira",
-        "xmf": "F8-7",
-        "rows": 2,
-        "cols": 2,
-        "pages_per_sheet": 8,
-        "page_layout": {
-            "front": [[8, 1], [5, 4]],
-            "back": [[6, 3], [7, 2]]
-        },
-        "page_rotations": {
-            "front": [[0, 0], [0, 0]],
-            "back": [[0, 0], [0, 0]]
-        },
-        "layout_rotated": False,
-        "work_style": "WorkAndTurn",
-        "auto": True,
-        "description": "F8-7 en modalidad Tira y Retira.",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5], "medianiles_horizontales": [5],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "WorkAndTurn",
-            "folds": [
-                {"orientation": "vertical", "index": 0, "is_spine": True},
-                {"orientation": "horizontal", "index": 0, "is_spine": False}
-            ],
-            "spine": {"orientation": "vertical", "fold_index": 0}
-        }
-    },
-    # Perfecting variants
-    {
-        "id": "CIP4_F8_7_PERF",
-        "name": "F8-7 Perfecting",
-        "xmf": "F8-7",
-        "rows": 2,
-        "cols": 2,
-        "pages_per_sheet": 8,
-        "page_layout": {
-            "front": [[8, 1], [5, 4]],
-            "back": [[6, 3], [7, 2]]
-        },
-        "page_rotations": {
-            "front": [[0, 0], [0, 0]],
-            "back": [[0, 0], [0, 0]]
-        },
-        "layout_rotated": False,
-        "work_style": "Perfecting",
-        "auto": True,
-        "description": "F8-7 en modalidad Retiración (máquinas 8+ cuerpos).",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5], "medianiles_horizontales": [5],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "Perfecting",
-            "folds": [
-                {"orientation": "vertical", "index": 0, "is_spine": True},
-                {"orientation": "horizontal", "index": 0, "is_spine": False}
-            ],
-            "spine": {"orientation": "vertical", "fold_index": 0}
-        }
-    },
-    {
-        "id": "CIP4_F16_7_PERF",
-        "name": "F16-7 Perfecting",
-        "xmf": "F16-7",
-        "rows": 2,
-        "cols": 4,
-        "pages_per_sheet": 16,
-        "page_layout": {
-            "front": [[16, 1, 4, 13], [9, 8, 5, 12]],
-            "back": [[14, 3, 2, 15], [11, 6, 7, 10]]
-        },
-        "page_rotations": {
-            "front": [[0, 0, 0, 0], [0, 0, 0, 0]],
-            "back": [[0, 0, 0, 0], [0, 0, 0, 0]]
-        },
-        "layout_rotated": False,
-        "work_style": "Perfecting",
-        "auto": True,
-        "description": "F16-7 en modalidad Retiración (máquinas 8+ cuerpos).",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5, 10, 5], "medianiles_horizontales": [5],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "Perfecting",
-            "folds": [
-                {"orientation": "vertical", "index": 0, "is_spine": True},
-                {"orientation": "vertical", "index": 1, "is_spine": False},
-                {"orientation": "vertical", "index": 2, "is_spine": True},
-                {"orientation": "horizontal", "index": 0, "is_spine": False}
-            ],
-            "spine": {"orientation": "vertical", "fold_indices": [0, 2]}
-        }
-    },
-    # FlatWork (una cara)
-    {
-        "id": "CIP4_1UP_FLAT",
-        "name": "1-UP FlatWork",
-        "xmf": "1-UP",
-        "rows": 1,
-        "cols": 1,
-        "pages_per_sheet": 1,
-        "page_layout": {"front": [[1]]},
-        "page_rotations": None,
-        "layout_rotated": False,
-        "work_style": "FlatWork",
-        "auto": True,
-        "description": "1 página por pliego, una sola cara.",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [], "medianiles_horizontales": [],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "FlatWork"
-        }
-    },
-    {
-        "id": "CIP4_2UP_FLAT",
-        "name": "2-UP FlatWork",
-        "xmf": "2-UP",
-        "rows": 1,
-        "cols": 2,
-        "pages_per_sheet": 2,
-        "page_layout": {"front": [[1, 2]]},
-        "page_rotations": None,
-        "layout_rotated": False,
-        "work_style": "FlatWork",
-        "auto": True,
-        "description": "2 páginas por pliego, una sola cara. Para posters, flyers 1 cara.",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5], "medianiles_horizontales": [],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "FlatWork"
-        }
-    },
-    {
-        "id": "CIP4_4UP_FLAT",
-        "name": "4-UP FlatWork",
-        "xmf": "4-UP",
-        "rows": 2,
-        "cols": 2,
-        "pages_per_sheet": 4,
-        "page_layout": {"front": [[1, 2], [3, 4]]},
-        "page_rotations": None,
-        "layout_rotated": False,
-        "work_style": "FlatWork",
-        "auto": True,
-        "description": "4 páginas por pliego, una sola cara.",
-        "config": {
-            "sangrado": 3, "mostrar_sangrado": True,
-            "pinzas": 10, "mostrar_pinzas": True,
-            "desplazar_paginas": False,
-            "medianiles_verticales": [5], "medianiles_horizontales": [5],
-            "mostrar_medianiles": True,
-            "tira_control": 10, "mostrar_tira_control": True,
-            "work_style": "FlatWork"
         }
     },
 ]
